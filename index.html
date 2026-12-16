@@ -1,1 +1,112 @@
-
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>IE attendance app</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#193631;font:15px/1.5 system-ui}header{background:#113d37;color:white}main,header div{max-width:1220px;padding:22px 4%;margin:auto}.flex,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.grow{flex:1}strong{background:#cafa86;color:#15392d;padding:7px 10px;border-radius:12px;font-size:19px}header b{font-size:18px}button,input,select,textarea{font:inherit;padding:10px 14px;border:1px solid #d8e1dd;border-radius:10px;background:white;color:inherit;max-width:100%}button,select{cursor:pointer}button:hover{border-color:#43876f}button:disabled{cursor:default}button.active,.primary{background:#176452;color:white;border-color:#176452}header button{background:transparent;border-color:#ffffff55}h1{font-size:32px;letter-spacing:-1px;margin:16px 0}small,.muted{color:#59736e;display:block}article,dialog,.panel{background:white;border:1px solid #dfe6e2;border-radius:16px;padding:22px}article{flex:1;min-width:135px}article b{display:block;font-size:30px}article:first-child{background:#def4cf}nav{margin:24px 0 14px}#days{margin:16px 0}#days button{font-size:14px;padding:7px 12px}.scroll{overflow:auto;padding:0}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}th,td{padding:15px 17px;border-bottom:1px solid #edf0ed}th{background:#e9efeb;color:#4a655f;font-size:13px}td button{padding:8px 10px;font-size:14px}.Present,.Active{background:#dcf6e9;color:#12664d}.Absent{background:#ffe5df;color:#a33322}.Late{background:#fff1cc;color:#865206}.Excused{background:#e6ebff;color:#304e98}span.badge{border-radius:20px;padding:5px 10px;font-size:13px}dialog,#loginBox{width:min(430px,94vw);margin:auto;color:inherit}dialog::backdrop{background:#102f2c77}label{display:block;margin:15px 0}label>*{width:100%;display:block;margin-top:5px}#loginBox{margin:8vh auto}#error,#problem{color:#ac3123}#codes{margin:20px 0}#codes span{margin-right:22px;display:inline-block}#query{min-width:190px}h2{margin:0}#hint{margin:12px 0} @media(max-width:650px){main{padding:12px}article{padding:12px;min-width:95px;font-size:12px}article b{font-size:24px}h1{font-size:26px}td,th{padding:10px}header b{font-size:15px}}
+</style>
+<header><div class=flex><strong>IE</strong><b class=grow>Attendance</b><span id=who></span><button id=out hidden>Sign out</button></div></header>
+<form class=panel id=loginBox><h1>Sign in</h1><p id=demoInfo></p><label>Username<input id=username required autocomplete=username></label><label>Password<input id=password type=password required autocomplete=current-password></label><button class=primary>Sign in</button><p id=error></p></form>
+<main hidden id=app>
+<div class=flex><h1 class=grow id=titleText>Monthly attendance</h1><input type=month id=month aria-label=Month><button id=refresh>↻ Refresh</button></div>
+<div class=flex id=stats></div>
+<nav><button class=active id=register>Attendance</button><button id=directory>Student directory</button></nav>
+<div class=flex><input class=grow type=search id=query placeholder="Search student, subject, location or teacher" aria-label=Search><select id=town aria-label="Home location"><option value="">All home locations</option></select><select id=subject aria-label=Subject></select><select id=statusFilter aria-label=Status></select></div>
+<div class=flex id=days></div><div class="scroll panel" id=grid></div><small id=hint></small>
+<div class=panel id=codes></div></main>
+<dialog id=editor><form id=editForm><h2 id=student></h2><p id=detail></p><label>Attendance<select id=mark><option value="">Unmarked</option><option>Present</option><option>Absent</option><option>Late</option><option>Excused</option></select></label><label>Teacher reflection<textarea id=note rows=5 maxlength=2000></textarea></label><p id=problem></p><div class=flex><button type=button id=cancel>Cancel</button><button class=primary id=save>Save changes</button></div></form></dialog>
+<script>
+const $=id=>document.getElementById(id), esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const demo=typeof google==='undefined'||!google.script,days=['All days','Monday','Tuesday','Wednesday','Thursday','Friday'],slots=[1,2,3,4]
+let token,data,day=days[0],list=false,selection,busy=false,updated=''
+const today=new Date(),initial=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')
+$('month').value=initial
+const towns=['Kluang','Batu Pahat','Yong Peng','Simpang Rengam']
+for(const town of towns)$('town').add(new Option(town,town))
+const appUrl='PASTE_APPS_SCRIPT_EXEC_URL_HERE'
+if(demo&&/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(appUrl)){
+ $('loginBox').innerHTML='<h1>IE attendance</h1><a class="primary" style="display:block;text-align:center;padding:14px;border-radius:12px" href="'+appUrl+'">Open staff sign-in →</a>'
+}else if(demo){
+ $('loginBox').querySelector('h1').textContent='Demo sign-in'
+ $('username').autocomplete='off'
+ $('password').autocomplete='off'
+}
+const sample={students:['Aisha Lim','Daniel Tan','Hana Lee','Isaac Wong','Maya Noor','Sara Loh'].map((n,i)=>['S0'+i,n,'Year '+(3+i%3),towns[i%4],i===5?'Paused':'Active']),codes:[['MS','Malissa Mohamed'],['JL','Jamie Lee']],classes:days.slice(1).map((d,i)=>['C'+i,['English','Maths','Science','English','Art'][i],d,i%2?'15:30':'14:00',i%2?'JL':'MS']),links:[0,1,2,3,4,0,2,4].map((c,i)=>['S0'+(i%6),'C'+c]),records:[]}
+sample.links.forEach(([s,c],i)=>{if(i!==5)for(let j=1;j<=2;j++)sample.records.push([s,c,initial,String(j),i+j===4?'Absent':i+j===6?'Late':'Present',''])})
+if(demo&&$('demoInfo'))$('demoInfo').textContent='Demo only · Sign in as teacher or viewer with password demo. Changes last until reload.'
+async function call(name,...args){
+ if(!demo)return new Promise((resolve,reject)=>google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[name](...args))
+ const [u,m,e]=args
+ if(name==='login'){if(['teacher','viewer'].includes(u)&&m==='demo')return u;throw Error('Check demo credentials')}
+ if(e&&u==='teacher'){const r=[e.s,e.c,m,String(e.k),e.mark,e.note],i=sample.records.findIndex(x=>x.slice(0,4).join()==r.slice(0,4).join());sample.records[i<0?sample.records.length:i]=r}
+ return {...sample,user:u,teacher:u==='teacher',records:sample.records.filter(r=>r[2]===m)}
+}
+function options(id,values,label){
+ const old=$(id).value
+ $(id).innerHTML='<option value="">'+label+'</option>'+[...new Set(values)].sort().map(v=>'<option>'+esc(v)+'</option>').join('')
+ $(id).value=values.includes(old)?old:''
+}
+async function load(edit){
+ if(busy)return
+ busy=true
+ for(const id of ['month','refresh','save','cancel','out'])$(id).disabled=true
+ try{
+ const m=$('month').value||initial
+ data=await call('sync',token,m,edit)
+ $('month').value=m
+ $('editor').close()
+ $('app').hidden=$('out').hidden=false
+ $('loginBox').hidden=true
+ $('who').textContent=(demo?'Demo · ':'')+data.user+' · '+(data.teacher?'Teacher':'Viewer')
+ options('subject',data.classes.map(c=>c[1]),'All subjects')
+ options('statusFilter',data.students.map(s=>s[4]),'All statuses')
+ updated=new Date().toLocaleTimeString()
+ render()
+ }catch(err){
+ if(edit)$('problem').textContent=err.message
+ else{$('error').textContent=err.message;$('app').hidden=true;$('loginBox').hidden=false;token=null}
+ }finally{busy=false;for(const id of ['month','refresh','save','cancel','out'])$(id).disabled=false}
+}
+$('loginBox').onsubmit=async ev=>{ev.preventDefault();try{token=await call('login',$('username').value,$('password').value);$('password').value='';await load()}catch(e){$('error').textContent=e.message}}
+$('out').onclick=()=>{call('logout',token).catch(()=>{});token=data=null;$('grid').innerHTML=$('codes').innerHTML=$('who').textContent=$('error').textContent='';$('app').hidden=$('out').hidden=true;$('loginBox').hidden=false;$('query').value=''}
+function render(){
+ const {students,classes,codes,links,records,teacher}=data
+ const names=new Map(codes),byId=new Map(classes.map(c=>[c[0],c])),q=$('query').value.trim().toLowerCase()
+ const rec=(s,c,k)=>records.find(r=>r[0]===s&&r[1]===c&&+r[3]===k)
+ let rows=[],count=0,total=0,marked=0,actions=[]
+ for(const st of students){
+ const [s,n,y,l,status]=st
+ if($('town').value&&l!==$('town').value)continue
+ if($('statusFilter').value&&status!==$('statusFilter').value)continue
+ const cs=links.filter(a=>a[0]===s).map(a=>byId.get(a[1])).filter(Boolean)
+ const match=c=>[...st,...c,names.get(c[4])].some(v=>String(v||'').toLowerCase().replace(/\s/g,'').includes(q.replace(/\s/g,'')))
+ const filtered=cs.filter(c=>(day===days[0]||c[2]===day)&&(!$('subject').value||c[1]===$('subject').value)&&match(c))
+ if(!filtered.length&&!(list&&!cs.length&&day===days[0]&&!$('subject').value&&match([])))continue
+ count++
+ const base='<td><b>'+esc(n)+'</b><small>'+esc(s)+' · '+esc(y)+'</small></td>'
+ const desc=c=>esc(c[1])+'<small>'+esc(c.slice(2).join(' · '))+'</small>'
+ if(list)rows.push(base+'<td>'+esc(l)+'</td><td>'+ (cs.map(desc).join('')||esc(st[5])||'—')+'</td><td><span class="badge '+(status==='Active'?'Active':'')+'">'+esc(status)+'</span></td>')
+ for(const c of filtered){
+ total++
+ const cells=slots.map(k=>{
+ const r=rec(s,c[0],k),v=r?.[4]||''
+ if(v)marked++
+ const i=actions.push(()=>{if(busy||!teacher)return;selection={s,c:c[0],k,previous:r||null};$('student').textContent=n;$('detail').textContent=c[1]+' · '+$('month').value+' · Class '+k;$('mark').value=v;$('note').value=r?.[5]||'';$('problem').textContent='';$('editor').showModal()})-1
+ return '<td><button '+(teacher?'':'disabled ')+'data-i="'+i+'" class="'+esc(v)+'">'+esc(v||'—')+(r?.[5]?' •':'')+'</button></td>'
+ }).join('')
+ if(!list)rows.push(base+'<td>'+desc(c)+'</td>'+cells)
+ }
+ }
+ $('stats').innerHTML=[['Total students',students.length],['Matching students',count],['Class enrolments',total],['Sessions marked',marked+' / '+total*4]].map(([l,v])=>'<article>'+l+'<b>'+v+'</b></article>').join('')
+ $('days').innerHTML=days.map(d=>'<button class="'+(day===d?'active':'')+'">'+d+'</button>').join('')
+ $('grid').innerHTML=rows.length?'<table><thead><tr>'+ (list?['Student','Home location','All subjects','Status']:['Student','Subject & teacher',...slots.map(k=>'Class '+k)]).map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r+'</tr>').join('')+'</tbody></table>':'<article>No matching students</article>'
+ $('grid').onclick=e=>actions[e.target.dataset.i]?.()
+ $('hint').textContent=(list?'Directory shows all classes for each matching student.':teacher?'Select a session to edit. A dot indicates a reflection.':'Read-only attendance.')+' · '+(demo?'Local demo':'Last refreshed '+updated)
+ $('codes').innerHTML='<b>Teacher codes</b><p>'+codes.map(([a,b])=>'<span><b>'+esc(a)+'</b> · '+esc(b)+'</span>').join('')+'</p>'
+}
+$('days').onclick=e=>{if(e.target.tagName==='BUTTON'){day=e.target.textContent;render()}}
+for(const id of ['directory','register'])$(id).onclick=()=>{list=id==='directory';$('directory').classList.toggle('active',list);$('register').classList.toggle('active',!list);$('titleText').textContent=list?'Student directory':'Monthly attendance';render()}
+for(const id of ['town','query','subject','statusFilter'])$(id).oninput=render
+$('month').onchange=$('refresh').onclick=()=>load()
+$('cancel').onclick=()=>$('editor').close()
+$('editor').oncancel=e=>{if(busy)e.preventDefault()}
+$('editForm').onsubmit=e=>{e.preventDefault();load({...selection,mark:$('mark').value,note:$('note').value})}
+setInterval(()=>{if(token&&!document.hidden&&!$('editor').open)load()},60000)
+</script></html>
