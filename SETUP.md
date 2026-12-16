@@ -1,0 +1,11 @@
+# IE attendance app
+
+GitHub Pages shows a fictional demo until you set appUrl. Use teacher or viewer with password demo. Keep real records and credentials out of GitHub.
+
+1. Restrict spreadsheet sharing to trusted administrators. Test on a private copy. In Extensions → Apps Script, paste Code.gs and create an HTML file named index (lowercase). Paste index.html. Save and run setup_ as the owner. Authorize and reload Sheets.
+2. Keep Student list table columns A–E in order (Year, Name, Subject, Location, Subject list). Setup adds StudentID and Status in F and G. Give each student a permanent unique text ID like S001. Use one row per student. Blank status defaults to Active. Location means home town. Use Kluang, Batu Pahat, Yong Peng or Simpang Rengam. Spaces and case are flexible.
+3. Add each teacher code and confirmed name to IE_Teachers. Enter one row per class in IE_Classes using ClassID, Subject, Day (Monday through Friday), Time, TeacherCode. Use comma-separated ClassIDs in column E of Student list table or add StudentID and ClassID pairs in IE_Enrolments. Both sources are combined. Only matching classes appear in attendance. Column C is descriptive. Use the directory to see students without classes.
+4. Optional IE attendance → Review weekly tabs makes a snapshot for checking codes. Original weekly tabs are separate. Marks and per-student notes sync with IE_Attendance only. Months use YYYY-MM and sessions 1–4. All months show the current roster.
+5. Use IE attendance → Create or reset account to generate a password for each teacher or viewer. All staff see the entire directory and attendance. Teachers can edit all classes and see reflections. Share access only with authorized staff.
+6. Deploy → New deployment → Web app. Execute as yourself and restrict access to your school domain where available. Test the /exec link with fictional entries first. Verify edits in IE_Attendance and refresh after Sheet changes. The visible app refreshes every minute outside the editor.
+7. Share the restricted /exec link directly or replace PASTE_APPS_SCRIPT_EXEC_URL_HERE in GitHub index.html with it for the Pages sign-in link. Enable Pages from main / root if desired. Redeploy Apps Script after server or interface updates. GitHub commits do not automatically deploy Apps Script.
