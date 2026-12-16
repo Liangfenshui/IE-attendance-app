@@ -20,7 +20,7 @@ const today=new Date(),initial=today.getFullYear()+'-'+String(today.getMonth()+1
 $('month').value=initial
 const towns=['Kluang','Batu Pahat','Yong Peng','Simpang Rengam']
 for(const town of towns)$('town').add(new Option(town,town))
-const appUrl='PASTE_APPS_SCRIPT_EXEC_URL_HERE'
+const appUrl='https://script.google.com/macros/s/AKfycbyfGtxmuI-5RLp8hdXlGD2he9X6eBu6VAnXIYYCDoFqhnykoi9pQGw1XesosGiQ2LY/exec'
 if(demo&&/^https:\/\/script\.google\.com\/(?:a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(appUrl)){
  $('loginBox').innerHTML='<h1>IE attendance</h1><a class="primary" style="display:block;text-align:center;padding:14px;border-radius:12px" href="'+appUrl+'">Open staff sign-in →</a>'
 }else if(demo){
