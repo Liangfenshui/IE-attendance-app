@@ -49,8 +49,8 @@ jobs:
           cd "$HOME"
           mkdir project
           cd project
-          clasp --json list-deployments "$SCRIPT_ID" | jq -e --arg id "$DEPLOYMENT" 'any(.[]; .deploymentId == $id)' >/dev/null
           clasp clone "$SCRIPT_ID" >/dev/null
+          clasp --json list-deployments | jq -e --arg id "$DEPLOYMENT" 'any(.[]; .deploymentId == $id)' >/dev/null
           test -f appsscript.json
           shopt -s nullglob
           files=(*.js *.gs *.html)
