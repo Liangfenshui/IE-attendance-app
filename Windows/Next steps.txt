@@ -1,0 +1,14 @@
+IE staff deployment
+
+Run Connect IE.cmd on Windows after extracting this folder. The helper installs Google's clasp CLI in a separate local folder and opens Google authorization. It does not publish code or send credentials to GitHub.
+
+For GitHub deployment, confirm your school allows storing Apps Script credentials in GitHub. These permissions can cover other Apps Script projects on the account. Only continue if you trust everyone who can modify main or approve workflows. Never put private values in chat, a commit, a screenshot or a workflow file.
+
+1. Visit https://github.com/Liangfenshui/IE-attendance-app/settings/environments
+Create an environment named school. Restrict deployment branches to main. Use required reviewers for deployments if available. Protect main against unreviewed changes.
+2. Under Environment secrets create IE_SCRIPT_ID. Take the Script ID from the Apps Script project opened from your working spreadsheet under Extensions > Apps Script > Project Settings. The deployment ID and web app link are different.
+3. Create another Environment secret named IE_CLASP_AUTH. Open Notepad, press Ctrl+O and enter %LOCALAPPDATA%\IE-Staff-Connect\.clasprc.json as the filename. Copy the whole file into the GitHub secret value only, save the secret and clear the clipboard. Do not share it here.
+4. Visit https://github.com/Liangfenshui/IE-attendance-app/actions/workflows/ie.yml
+Choose Run workflow on main. Leave Publish unchecked to check syntax only. To publish, check Publish and run. This replaces Code.gs with the repository version, preserves the manifest, and updates the configured web app URL. Before writing, the workflow checks the target and project files and saves a version for rollback. Check the deployment in Apps Script and test the school sign-in and directory.
+5. Optional automatic publishing after a successful manual test. Under Settings > Secrets and variables > Actions > Variables add repository variable IE_AUTO_DEPLOY set to yes. Every change to Code.gs on main will request a deployment. Remove this variable to return to manual deployments.
+To stop access, delete both environment secrets and revoke clasp in your Google account. If access is blocked by school rules, stop and use the school's approved process.
