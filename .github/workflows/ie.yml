@@ -1,0 +1,63 @@
+name: IE staff app
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to school after checking the deployment
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: [Code.gs]
+permissions:
+  contents: read
+concurrency:
+  group: ie-school
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --check < Code.gs
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && (inputs.publish || (github.event_name == 'push' && vars.IE_AUTO_DEPLOY == 'yes'))
+    runs-on: ubuntu-latest
+    environment: school
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: npm install --prefix "$RUNNER_TEMP/tools" --ignore-scripts --no-audit --no-fund @google/clasp@3.4.1
+      - name: Verify target, preserve manifest, version and update
+        env:
+          SCRIPT_ID: ${{ secrets.IE_SCRIPT_ID }}
+          CLASP_AUTH: ${{ secrets.IE_CLASP_AUTH }}
+          DEPLOYMENT: AKfycbyfGtxmuI-5RLp8hdXlGD2he9X6eBu6VAnXIYYCDoFqhnykoi9pQGw1XesosGiQ2LY
+        run: |
+          set -eu
+          test -n "$SCRIPT_ID" && test -n "$CLASP_AUTH" || { echo "Configure school environment secrets first"; exit 1; }
+          umask 077
+          export HOME="$(mktemp -d)"
+          trap 'rm -f "$HOME/.clasprc.json"' EXIT
+          printf '%s' "$CLASP_AUTH" > "$HOME/.clasprc.json"
+          unset CLASP_AUTH
+          export PATH="$RUNNER_TEMP/tools/node_modules/.bin:$PATH"
+          cd "$HOME"
+          mkdir project
+          cd project
+          clasp --json list-deployments "$SCRIPT_ID" | jq -e --arg id "$DEPLOYMENT" 'any(.[]; .deploymentId == $id)' >/dev/null
+          clasp clone "$SCRIPT_ID" >/dev/null
+          test -f appsscript.json
+          shopt -s nullglob
+          files=(*.js *.gs *.html)
+          test "${#files[@]}" = 1 || { echo "Other project files detected. Stopping."; exit 1; }
+          [[ "${files[0]}" == Code.js || "${files[0]}" == Code.gs ]]
+          grep -q 'IE_Accounts' "${files[0]}"
+          clasp create-version "Before IE update ${GITHUB_SHA:0:8}"
+          cp "$GITHUB_WORKSPACE/Code.gs" "${files[0]}"
+          clasp push --force
+          clasp update-deployment "$DEPLOYMENT" -d "IE attendance ${GITHUB_SHA:0:8}"
